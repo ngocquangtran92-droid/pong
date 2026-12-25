@@ -219,42 +219,42 @@
       font-weight: 700;
     }
 
-    .play-row {
-      flex: 1 1 auto;
-      min-height: 0;
-      width: 100%;
+    .touch-bar {
+      flex: 0 0 auto;
       display: grid;
-      grid-template-columns: 44px minmax(0, 1fr) 44px;
-      gap: 6px;
-      align-items: end;
-    }
-
-    .side-pad {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-end;
+      grid-template-columns: 1fr auto 1fr;
       gap: 8px;
-      padding-bottom: 4px;
+      align-items: center;
     }
 
-    .side-pad button {
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      border-radius: 12px;
-      font-size: 0.95rem;
-      touch-action: none;
+    .touch-side {
       display: flex;
+      gap: 6px;
       align-items: center;
-      justify-content: center;
+    }
+
+    .touch-side.left {
+      justify-content: flex-start;
+    }
+
+    .touch-side.right {
+      justify-content: flex-end;
+    }
+
+    .touch-side button {
+      min-width: 58px;
+      height: 46px;
+      padding: 0 10px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      touch-action: none;
     }
 
     .fire-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: 999px !important;
-      font-size: 0.95rem;
+      width: 60px;
+      height: 46px;
+      border-radius: 12px;
+      font-size: 1rem;
       touch-action: none;
     }
 
@@ -301,26 +301,24 @@
       </div>
     </header>
 
-    <div class="play-row">
-      <div class="side-pad" aria-label="Di chuyển trái">
-        <button data-pad="p1Left" title="P1 Trái">◀</button>
-        <button data-pad="p2Left" id="p2LeftBtn" style="visibility:hidden" title="P2 Trái">◅</button>
-        <button class="fire-btn" data-fire="0" title="Đập lửa P1">🔥</button>
+    <div class="stage">
+      <canvas id="game"></canvas>
+      <div class="overlay" id="overlay">
+        <h1 id="title">Pong</h1>
+        <p id="desc">Chạm 7 điểm để thắng. Vợt bạn ở dưới, đối thủ ở trên. Vuốt ngang hoặc dùng 2 nút ◀ P1 / P1 ▶ ở dưới. Nút 🔥 để đập lửa.</p>
+        <button class="primary" id="startBtn">Bắt đầu chơi</button>
       </div>
+    </div>
 
-      <div class="stage">
-        <canvas id="game"></canvas>
-        <div class="overlay" id="overlay">
-          <h1 id="title">Pong</h1>
-          <p id="desc">Chạm 7 điểm để thắng. Vợt bạn ở dưới, đối thủ ở trên. Vuốt ngang hoặc bấm 2 nút ◀ ▶ hai bên để di chuyển. Nút 🔥 để đập lửa.</p>
-          <button class="primary" id="startBtn">Bắt đầu chơi</button>
-        </div>
+    <div class="touch-bar" aria-label="Điều khiển cảm ứng">
+      <div class="touch-side left">
+        <button data-pad="p1Left">◀ P1</button>
+        <button data-pad="p2Left" class="p2-ctrl" style="display:none">◀ P2</button>
       </div>
-
-      <div class="side-pad" aria-label="Di chuyển phải">
-        <button data-pad="p1Right" title="P1 Phải">▶</button>
-        <button data-pad="p2Right" id="p2RightBtn" style="visibility:hidden" title="P2 Phải">▻</button>
-        <button class="fire-btn" data-fire="1" id="p2FireBtn" style="visibility:hidden" title="Đập lửa P2">🔥</button>
+      <button class="fire-btn" data-fire="0" title="Đập lửa P1">🔥</button>
+      <div class="touch-side right">
+        <button data-pad="p2Right" class="p2-ctrl" style="display:none">P2 ▶</button>
+        <button data-pad="p1Right">P1 ▶</button>
       </div>
     </div>
 
@@ -349,9 +347,7 @@
       const soundBtn = document.getElementById('soundBtn');
       const bgmBtn = document.getElementById('bgmBtn');
       const volSlider = document.getElementById('volSlider');
-      const p2LeftBtn = document.getElementById('p2LeftBtn');
-      const p2RightBtn = document.getElementById('p2RightBtn');
-      const p2FireBtn = document.getElementById('p2FireBtn');
+      const p2Ctrls = document.querySelectorAll('.p2-ctrl');
 
       const W = 560;
       const H = 800;
@@ -481,7 +477,7 @@
       function clearInputs() {
         keys.p1Left = keys.p1Right = keys.p2Left = keys.p2Right = false;
         activePointers.clear();
-        document.querySelectorAll('.side-pad button').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.touch-bar button').forEach((b) => b.classList.remove('active'));
       }
 
       function updateHUD() {
@@ -793,7 +789,7 @@
       document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'PLAYING') togglePause(); });
 
       function showP2() {
-        p2LeftBtn.style.visibility = p2RightBtn.style.visibility = p2FireBtn.style.visibility = isTwoPlayer ? 'visible' : 'hidden';
+        p2Ctrls.forEach((el) => { el.style.display = isTwoPlayer ? '' : 'none'; });
         document.querySelector('.stat.p1 span').textContent = survival ? 'Điểm' : isTwoPlayer ? 'P1' : 'Bạn';
         document.querySelector('.stat.p2 span').textContent = survival ? 'Mạng' : isTwoPlayer ? 'P2' : 'Máy';
         diffBtn.style.display = isTwoPlayer || survival ? 'none' : '';
