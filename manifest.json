@@ -1,12 +1,12 @@
 {
- "name": "Neon Tank",
- "short_name": "Neon Tank",
+ "name": "Pong Neon",
+ "short_name": "Pong",
  "start_url": "./",
  "scope": "./",
  "display": "fullscreen",
- "orientation": "landscape",
- "background_color": "#05020f",
- "theme_color": "#05020f",
+ "orientation": "portrait",
+ "background_color": "#0b1120",
+ "theme_color": "#0b1120",
  "icons": [
   {
    "src": "icon-192.png",
