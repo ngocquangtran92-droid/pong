@@ -123,7 +123,7 @@
     .actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 12px;
       flex-wrap: wrap;
       width: 100%;
       justify-content: space-between;
@@ -219,32 +219,39 @@
       font-weight: 700;
     }
 
-    .touch-bar {
-      flex: 0 0 auto;
+    .play-row {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
       display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      gap: 8px;
-      align-items: center;
+      grid-template-columns: 54px minmax(0, 1fr) 54px;
+      gap: 12px;
+      align-items: stretch;
     }
 
-    .touch-group {
+    .side-pad {
       display: flex;
-      gap: 6px;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
     }
 
-    .touch-group button {
+    .side-pad button {
       flex: 1 1 0;
-      height: 46px;
-      border-radius: 12px;
-      font-size: 0.92rem;
+      width: 100%;
+      border-radius: 14px;
+      font-size: 1.05rem;
       touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .fire-btn {
-      width: 56px;
-      height: 46px;
-      border-radius: 12px;
-      font-size: 1rem;
+      flex: 0 0 54px !important;
+      height: 54px;
+      border-radius: 999px !important;
+      font-size: 1.05rem;
       touch-action: none;
     }
 
@@ -291,24 +298,26 @@
       </div>
     </header>
 
-    <div class="stage">
-      <canvas id="game"></canvas>
-      <div class="overlay" id="overlay">
-        <h1 id="title">Pong</h1>
-        <p id="desc">Chạm 7 điểm để thắng. Vuốt ngang để điều khiển (2P: nửa trên P1, nửa dưới P2). Phím A/D hoặc ←/→ trên máy tính. Nút 🔥 để đập lửa.</p>
-        <button class="primary" id="startBtn">Bắt đầu chơi</button>
+    <div class="play-row">
+      <div class="side-pad" aria-label="Di chuyển trái">
+        <button data-pad="p1Left" title="P1 Trái">◀</button>
+        <button data-pad="p2Left" id="p2LeftBtn" style="visibility:hidden" title="P2 Trái">◅</button>
+        <button class="fire-btn" data-fire="0" title="Đập lửa P1">🔥</button>
       </div>
-    </div>
 
-    <div class="touch-bar" aria-label="Điều khiển cảm ứng">
-      <div class="touch-group">
-        <button data-pad="p1Left">◀ P1</button>
-        <button data-pad="p1Right">P1 ▶</button>
+      <div class="stage">
+        <canvas id="game"></canvas>
+        <div class="overlay" id="overlay">
+          <h1 id="title">Pong</h1>
+          <p id="desc">Chạm 7 điểm để thắng. Vợt bạn ở dưới, đối thủ ở trên. Vuốt ngang hoặc bấm 2 nút ◀ ▶ hai bên để di chuyển. Nút 🔥 để đập lửa.</p>
+          <button class="primary" id="startBtn">Bắt đầu chơi</button>
+        </div>
       </div>
-      <button class="fire-btn" data-fire="0" title="Đập lửa P1">🔥</button>
-      <div class="touch-group" id="p2TouchGroup" style="visibility:hidden">
-        <button data-pad="p2Left">◀ P2</button>
-        <button data-pad="p2Right">P2 ▶</button>
+
+      <div class="side-pad" aria-label="Di chuyển phải">
+        <button data-pad="p1Right" title="P1 Phải">▶</button>
+        <button data-pad="p2Right" id="p2RightBtn" style="visibility:hidden" title="P2 Phải">▻</button>
+        <button class="fire-btn" data-fire="1" id="p2FireBtn" style="visibility:hidden" title="Đập lửa P2">🔥</button>
       </div>
     </div>
 
@@ -337,7 +346,9 @@
       const soundBtn = document.getElementById('soundBtn');
       const bgmBtn = document.getElementById('bgmBtn');
       const volSlider = document.getElementById('volSlider');
-      const p2TouchGroup = document.getElementById('p2TouchGroup');
+      const p2LeftBtn = document.getElementById('p2LeftBtn');
+      const p2RightBtn = document.getElementById('p2RightBtn');
+      const p2FireBtn = document.getElementById('p2FireBtn');
 
       const W = 560;
       const H = 800;
@@ -467,7 +478,7 @@
       function clearInputs() {
         keys.p1Left = keys.p1Right = keys.p2Left = keys.p2Right = false;
         activePointers.clear();
-        document.querySelectorAll('.touch-bar button').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.side-pad button').forEach((b) => b.classList.remove('active'));
       }
 
       function updateHUD() {
@@ -509,7 +520,7 @@
       function resize(p, w) { const c = p.x + p.w / 2; p.w = w; p.x = c - w / 2; p.t = 8; clampPaddle(p); }
 
       function aiTargetX() {
-        const b = balls.filter(q => q.vy > 0).sort((a, c) => c.y - a.y)[0] || balls[0];
+        const b = balls.filter(q => q.vy < 0).sort((a, c) => a.y - c.y)[0] || balls[0];
         if (!b) return W / 2;
         return b.x + aiErr;
       }
@@ -524,16 +535,16 @@
         }
 
         const k1 = (keys.p1Right ? 1 : 0) - (keys.p1Left ? 1 : 0);
-        if (k1) topPad.x += k1 * PAD_SPEED * dt;
-        else if (p1PtrX !== null) topPad.x = p1PtrX - topPad.w / 2;
+        if (k1) botPad.x += k1 * PAD_SPEED * dt;
+        else if (p1PtrX !== null) botPad.x = p1PtrX - botPad.w / 2;
 
         if (isTwoPlayer) {
           const k2 = (keys.p2Right ? 1 : 0) - (keys.p2Left ? 1 : 0);
-          if (k2) botPad.x += k2 * PAD_SPEED * dt;
-          else if (p2PtrX !== null) botPad.x = p2PtrX - botPad.w / 2;
+          if (k2) topPad.x += k2 * PAD_SPEED * dt;
+          else if (p2PtrX !== null) topPad.x = p2PtrX - topPad.w / 2;
         } else if (!survival) {
-          const d = aiTargetX() - (botPad.x + botPad.w / 2);
-          if (Math.abs(d) > 6) botPad.x += Math.sign(d) * Math.min(Math.abs(d), LV[level].sp * dt);
+          const d = aiTargetX() - (topPad.x + topPad.w / 2);
+          if (Math.abs(d) > 6) topPad.x += Math.sign(d) * Math.min(Math.abs(d), LV[level].sp * dt);
           if (energy[1] >= 5) useFire(1);
         }
 
@@ -665,11 +676,11 @@
         ctx.fillStyle = '#33415588';
         for (let x = 28; x < W - 28; x += 22) ctx.fillRect(x, H / 2 - 1, 11, 2);
 
-        text(String(p1Score), W / 2, H * 0.25, 84, '#f8fafc14');
-        text(survival ? '♥'.repeat(Math.max(0, p2Score)) : String(p2Score), W / 2, H * 0.75, survival ? 48 : 84, survival ? '#fb718566' : '#f8fafc14');
+        text(survival ? '♥'.repeat(Math.max(0, p2Score)) : String(p2Score), W / 2, H * 0.25, survival ? 48 : 84, survival ? '#fb718566' : '#fb718518');
+        text(String(p1Score), W / 2, H * 0.75, 84, '#38bdf818');
 
-        drawPad(topPad, '#38bdf8', 0);
-        if (!survival) drawPad(botPad, '#fb7185', 1);
+        drawPad(topPad, '#fb7185', 1);
+        drawPad(botPad, '#38bdf8', 0);
 
         if (item) { circle(item.x, item.y, 22, ITEMS[item.k][1]); text(ITEMS[item.k][0], item.x, item.y, 22, '#090e1a'); }
         for (const b of balls) {
@@ -720,7 +731,7 @@
         const rect = canvas.getBoundingClientRect();
         const x = ((e.clientX - rect.left) / rect.width) * W;
         const y = ((e.clientY - rect.top) / rect.height) * H;
-        const pad = (isTwoPlayer && y > H / 2) ? 1 : 0;
+        const pad = (isTwoPlayer && y <= H / 2) ? 1 : 0;
         activePointers.set(e.pointerId, { pad, x });
         try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       });
@@ -779,7 +790,7 @@
       document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'PLAYING') togglePause(); });
 
       function showP2() {
-        p2TouchGroup.style.visibility = isTwoPlayer ? 'visible' : 'hidden';
+        p2LeftBtn.style.visibility = p2RightBtn.style.visibility = p2FireBtn.style.visibility = isTwoPlayer ? 'visible' : 'hidden';
         document.querySelector('.stat.p1 span').textContent = survival ? 'Điểm' : isTwoPlayer ? 'P1' : 'Bạn';
         document.querySelector('.stat.p2 span').textContent = survival ? 'Mạng' : isTwoPlayer ? 'P2' : 'Máy';
         diffBtn.style.display = isTwoPlayer || survival ? 'none' : '';
