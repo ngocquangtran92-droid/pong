@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pong" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <title>Pong — Modern Sharp (Pro Audio)</title>
+  <style>
+    :root {
+      --bg-a: #0b1120;
+      --bg-b: #0f172a;
+      --surface: #162033;
+      --border: rgba(148, 163, 184, 0.28);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --accent: #a78bfa;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background:
+        radial-gradient(900px 520px at 15% 10%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(760px 480px at 88% 90%, rgba(167, 139, 250, 0.13), transparent 60%),
+        linear-gradient(180deg, var(--bg-a), var(--bg-b));
+      color: var(--text);
+      font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    html { height: 100%; padding: 0; display: block; }
+    body { min-height: 100vh; }
+
+    .app {
+      width: min(100%, 840px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 26px rgba(2, 6, 23, 0.45);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+    }
+
+    .brand-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-variant-numeric: tabular-nums;
+      flex-wrap: wrap;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .stat span {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .stat strong {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .stat.p1 strong { color: var(--primary); }
+    .stat.p2 strong { color: var(--danger); }
+    .stat.rally strong { color: var(--success); }
+    .stat.best strong { color: var(--warning); }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .vol-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .vol-wrap input[type="range"] {
+      width: 68px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(248, 250, 252, 0.36);
+    }
+
+    button:active,
+    button.active {
+      transform: scale(0.95);
+      background: rgba(56, 189, 248, 0.28);
+      border-color: var(--primary);
+    }
+
+    .frame {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #090e1a;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 48px rgba(2, 6, 23, 0.6);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 800 / 560;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 14, 26, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 28px;
+      text-align: center;
+      overflow-y: auto;
+      justify-content: safe center;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .overlay h1 {
+      font-size: clamp(1.75rem, 4.5vw, 2.25rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+    }
+
+    .overlay p {
+      max-width: 470px;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: #cbd5e1;
+    }
+
+    .primary {
+      margin-top: 4px;
+      padding: 11px 26px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #090e1a;
+      font-weight: 700;
+    }
+
+    .footer-hint {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 4px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .mobile-pad {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .pad-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      touch-action: none;
+    }
+
+    .pad-col button {
+      width: 96px;
+      height: 52px;
+      border-radius: 14px;
+      font-size: 1rem;
+      touch-action: none;
+    }
+
+    @media (max-width: 720px) {
+      .mobile-pad { display: flex; }
+      .stats { gap: 10px; }
+      .overlay { padding: 10px; gap: 6px; }
+      .overlay h1 { font-size: 1.3rem; }
+      .overlay p { font-size: 0.72rem; line-height: 1.4; }
+    }
+  
+    @media (pointer: coarse) {
+      html, body { height: 100%; min-height: 0; overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-touch-callout: none; }
+      body { min-height: 100vh; min-height: 100dvh; padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+      .app { width: 100%; align-items: center; gap: 6px; }
+      .hud { width: 100%; padding: 6px 10px; gap: 6px; justify-content: center; }
+      .brand, .vol-wrap, .footer-hint, .mobile-pad button[data-pad] { display: none; }
+      button { padding: 6px 9px; font-size: 0.74rem; }
+      .frame { width: min(100%, calc((100dvh - 130px) * 1.4286)); }
+      .overlay { touch-action: pan-y; }
+      .mobile-pad { display: flex; position: fixed; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); pointer-events: none; }
+      .mobile-pad button[data-fire] { pointer-events: auto; width: 64px; height: 64px; border-radius: 50%; }
+    }
+    @media (pointer: coarse) and (orientation: landscape) {
+      .frame { width: min(calc(100% - 156px), calc((100dvh - 66px) * 1.4286)); }
+      .stat span { display: none; }
+      .overlay { padding: 8px; gap: 5px; justify-content: safe center; }
+      .overlay h1 { font-size: 1.2rem; }
+      .overlay p { font-size: 0.7rem; line-height: 1.35; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-title">Pong</span>
+      </div>
+
+      <div class="stats">
+        <div class="stat p1"><span>Bạn</span><strong id="p1Score">0</strong></div>
+        <div class="stat p2"><span>Máy</span><strong id="p2Score">0</strong></div>
+        <div class="stat rally"><span>Rally</span><strong id="rally">0</strong></div>
+        <div class="stat best"><span>Kỷ lục</span><strong id="best">0</strong></div>
+      </div>
+
+      <div class="actions">
+        <div class="vol-wrap" title="Âm lượng tổng">
+          <span>Vol</span>
+          <input id="volSlider" type="range" min="0" max="100" value="82" />
+        </div>
+        <button id="diffBtn" title="Độ khó">Máy: Vừa</button>
+        <button id="modeBtn" title="Chế độ chơi">Mode: 1P AI</button>
+        <button id="bgmBtn" title="Nhạc nền">BGM: ON</button>
+        <button id="soundBtn" title="Hiệu ứng âm thanh">SFX: ON</button>
+        <button id="pauseBtn" title="Tạm dừng">Tạm dừng</button>
+      </div>
+    </header>
+
+    <div class="frame">
+      <canvas id="game"></canvas>
+      <div class="overlay" id="overlay">
+        <h1 id="title">Pong</h1>
+        <p id="desc">Chạm 7 điểm để thắng. Vuốt lên/xuống để điều khiển (2P: mỗi người một nửa màn hình). Ở chế độ 2P, người bên phải dùng Mũi tên Lên/Xuống. Đánh sát mép thanh để tăng góc bóng.</p>
+        <button class="primary" id="startBtn">Bắt đầu chơi</button>
+      </div>
+    </div>
+
+    <div class="footer-hint">
+      <span>W/S hoặc chuột • 2P: ▲/▼ • Đập lửa: D (P1), ◀ (P2) • Space giao bóng • P tạm dừng</span>
+      <span>Tăng tốc theo Rally • Đánh mép đổi góc bóng</span>
+    </div>
+
+    <div class="mobile-pad">
+      <div class="pad-col">
+        <button data-pad="p1Up">▲ P1</button>
+        <button data-pad="p1Down">▼ P1</button>
+        <button data-fire="0">🔥 P1</button>
+      </div>
+      <div class="pad-col">
+        <button data-pad="p2Up">▲ P2</button>
+        <button data-pad="p2Down">▼ P2</button>
+        <button data-fire="1">🔥 P2</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+
+      const p1ScoreEl = document.getElementById('p1Score');
+      const p2ScoreEl = document.getElementById('p2Score');
+      const rallyEl = document.getElementById('rally');
+      const bestEl = document.getElementById('best');
+      const overlay = document.getElementById('overlay');
+      const titleEl = document.getElementById('title');
+      const descEl = document.getElementById('desc');
+      const startBtn = document.getElementById('startBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const modeBtn = document.getElementById('modeBtn');
+      const soundBtn = document.getElementById('soundBtn');
+      const bgmBtn = document.getElementById('bgmBtn');
+      const volSlider = document.getElementById('volSlider');
+
+      const W = 800;
+      const H = 560;
+      const BORDER_PAD = 16;
+      const WIN_SCORE = 7;
+      const PADDLE_W = 14;
+      const PADDLE_H = 98;
+      const PADDLE_SPEED = 470;
+      const BALL_R = 8.5;
+
+      function applyDPI() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      applyDPI();
+      window.addEventListener('resize', applyDPI);
+
+      const AudioEngine = (() => {
+        let ctx = null;
+        let masterGain = null;
+        let compressor = null;
+        let noiseBuffer = null;
+        let bgmTimer = null;
+        let bgmStep = 0;
+
+        let sfxEnabled = true;
+        let bgmEnabled = true;
+        let volume = 0.82;
+
+        function ensure() {
+          if (ctx) {
+            if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+            return true;
+          }
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return false;
+          ctx = new AC();
+
+          compressor = ctx.createDynamicsCompressor();
+          compressor.threshold.setValueAtTime(-14, ctx.currentTime);
+          compressor.knee.setValueAtTime(18, ctx.currentTime);
+          compressor.ratio.setValueAtTime(6, ctx.currentTime);
+          compressor.attack.setValueAtTime(0.004, ctx.currentTime);
+          compressor.release.setValueAtTime(0.14, ctx.currentTime);
+
+          masterGain = ctx.createGain();
+          masterGain.gain.setValueAtTime(volume * 1.15, ctx.currentTime);
+
+          compressor.connect(masterGain);
+          masterGain.connect(ctx.destination);
+
+          const len = ctx.sampleRate;
+          noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+          startBGM();
+          return true;
+        }
+
+        function updateMaster() {
+          if (!ctx || !masterGain) return;
+          masterGain.gain.setTargetAtTime(volume * 1.15, ctx.currentTime, 0.02);
+        }
+
+        function playTone(freq, endFreq, dur, type = 'triangle', gainPeak = 0.32, delay = 0) {
+          if (!sfxEnabled || !ensure()) return;
+          const t0 = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t0);
+          if (endFreq && endFreq !== freq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t0 + dur);
+          }
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(gainPeak, t0 + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(gain);
+          gain.connect(compressor);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.02);
+        }
+
+        function startBGM() {
+          if (bgmTimer) return;
+          const bass = [110, 146.83, 164.81, 146.83, 130.81, 164.81, 196.0, 164.81];
+          bgmTimer = setInterval(() => {
+            if (!ctx || !bgmEnabled || ctx.state !== 'running') return;
+            const n = bass[bgmStep % bass.length];
+            bgmStep++;
+            const t0 = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(n, t0);
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.linearRampToValueAtTime(volume * 0.075, t0 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+            osc.connect(gain);
+            gain.connect(compressor);
+            osc.start(t0);
+            osc.stop(t0 + 0.2);
+          }, 220);
+        }
+
+        return {
+          unlock() { ensure(); },
+          setVolume(v) { volume = v; updateMaster(); },
+          toggleSFX() { sfxEnabled = !sfxEnabled; updateMaster(); return sfxEnabled; },
+          toggleBGM() { bgmEnabled = !bgmEnabled; return bgmEnabled; },
+          wallHit() { playTone(320, 260, 0.06, 'sine', 0.25); },
+          paddleHit(isLeft, rally) {
+            const boost = 1 + Math.min(rally, 14) * 0.035;
+            const f0 = (isLeft ? 520 : 440) * boost;
+            playTone(f0, f0 * 1.25, 0.085, 'triangle', 0.36);
+          },
+          score(isP1) {
+            const seq = isP1 ? [523.25, 659.25, 783.99] : [330, 261.63, 196];
+            seq.forEach((f, idx) => playTone(f, f * 1.02, 0.14, 'sawtooth', 0.28, idx * 0.07));
+          },
+          win() {
+            [587.33, 783.99, 987.77, 1174.66].forEach((f, idx) => {
+              playTone(f, f, 0.18, 'triangle', 0.4, idx * 0.08);
+            });
+          }
+        };
+      })();
+
+      let bestRally = 0, bestSurv = 0;
+      const save = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (_) {} };
+      try { bestSurv = Number(localStorage.getItem('pong_best_surv')) || 0; } catch (_) {}
+      try { bestRally = Number(localStorage.getItem('modern_pong_best_rally')) || 0; } catch (_) {}
+      bestEl.textContent = bestRally;
+
+      let state = 'IDLE';
+      let isTwoPlayer = false;
+      let p1Score = 0;
+      let p2Score = 0;
+      let rally = 0;
+      let serveTimer = 0.7;
+      let shakeTime = 0;
+      let lastTime = 0;
+
+      const leftPad = { x: BORDER_PAD + 24, y: H / 2 - PADDLE_H / 2, w: PADDLE_W, h: PADDLE_H, vy: 0 };
+      const rightPad = { x: W - BORDER_PAD - 24 - PADDLE_W, y: H / 2 - PADDLE_H / 2, w: PADDLE_W, h: PADDLE_H, vy: 0 };
+      const ball = { x: W / 2, y: H / 2, vx: 0, vy: 0, r: BALL_R, trail: [] };
+      let particles = [];
+
+      const keys = { p1Up: false, p1Down: false, p2Up: false, p2Down: false };
+      let pointerActive = false;
+      let pointerTargetY = H / 2;
+      let p2Target = null;
+
+      function clearInputs() {
+        keys.p1Up = keys.p1Down = keys.p2Up = keys.p2Down = false;
+        pointerActive = false;
+        p2Target = null;
+        document.querySelectorAll('.mobile-pad button').forEach((b) => b.classList.remove('active'));
+      }
+
+      function updateHUD() {
+        p1ScoreEl.textContent = p1Score;
+        p2ScoreEl.textContent = p2Score;
+        rallyEl.textContent = rally;
+        bestEl.textContent = bestRally;
+      }
+
+      function spawnSparks(x, y, color, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 60 + Math.random() * 220;
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            life: 0.25 + Math.random() * 0.25,
+            maxLife: 0.5,
+            size: 2.5 + Math.random() * 3,
+            color
+          });
+        }
+      }
+
+      const LV=[{n:'Dễ',sp:270,err:75},{n:'Vừa',sp:380,err:35},{n:'Khó',sp:540,err:6}];
+      let level=1,survival=false,balls=[],item=null,itemT=5,aiErr=0,banner='',bannerT=0;
+      let energy=[0,0],armed=[false,false],shield=[false,false];
+      const ITEMS={long:['↕','#34d399','Thanh dài!'],short:['✂','#fb7185','Đối thủ bị ngắn!'],multi:['3','#fbbf24','3 bóng!'],shield:['🛡','#38bdf8','Có khiên!']};
+      const say=(t)=>{banner=t;bannerT=1.1;};
+      const buzz=()=>{if(navigator.vibrate)navigator.vibrate(18);};
+      function newBall(dir,speed=survival?400:440){
+        const a=Math.random()*0.55-0.275;
+        return {x:W/2,y:H/2,vx:Math.cos(a)*speed*dir,vy:Math.sin(a)*speed,r:BALL_R,trail:[],spin:0,fire:false,owner:-1};
+      }
+      function resetBall(dir=Math.random()<0.5?-1:1){balls=[newBall(dir)];rally=0;serveTimer=0.65;updateHUD();}
+      function resetGame(){
+        p1Score=0;p2Score=survival?3:0;shakeTime=0;particles=[];item=null;itemT=5;bannerT=0;
+        energy=[0,0];armed=[false,false];shield=[false,false];
+        for(const p of [leftPad,rightPad]){p.h=PADDLE_H;p.t=0;p.vy=0;p.y=H/2-PADDLE_H/2;}
+        resetBall(survival?-1:undefined);
+      }
+      function clampPaddle(p){p.y=Math.max(BORDER_PAD+4,Math.min(H-BORDER_PAD-4-p.h,p.y));}
+      function useFire(i){if(state==='PLAYING'&&energy[i]>=5){armed[i]=true;energy[i]=0;say('🔥 Sẵn sàng đập!');}}
+      function resize(p,h){const c=p.y+p.h/2;p.h=h;p.y=c-h/2;p.t=8;clampPaddle(p);}
+      function update(dt){
+        if(state!=='PLAYING')return;
+        // quay chậm ở điểm quyết định
+        const slow=!survival&&balls.some(b=>(p2Score===WIN_SCORE-1&&b.vx<0&&b.x<200)||(p1Score===WIN_SCORE-1&&b.vx>0&&b.x>W-200));
+        if(slow)dt*=0.4;
+        const n=Math.max(1,Math.ceil(dt/0.008));
+        for(let i=0;i<n&&state==='PLAYING';i++)step(dt/n,i===0);
+      }
+      function aiTarget(){
+        const b=balls.filter(q=>q.vx>0).sort((a,c)=>c.x-a.x)[0];
+        if(!b)return H/2;
+        let y=b.y;
+        if(level===2){
+          const top=BORDER_PAD+b.r,span=H-2*top;
+          let v=b.y+b.vy*(rightPad.x-b.x)/b.vx-top;
+          v=((v%(2*span))+2*span)%(2*span);
+          y=top+(v>span?2*span-v:v);
+        }
+        return y+aiErr;
+      }
+      function movePads(dt){
+        const ly=leftPad.y,ry=rightPad.y;
+        const l=(keys.p1Down?1:0)-(keys.p1Up?1:0);
+        if(l)leftPad.y+=l*PADDLE_SPEED*dt;
+        else if(pointerActive){
+          const d=pointerTargetY-leftPad.y-leftPad.h/2;
+          leftPad.y+=Math.sign(d)*Math.min(Math.abs(d),PADDLE_SPEED*1.15*dt);
+        }
+        if(isTwoPlayer){
+          const r=(keys.p2Down?1:0)-(keys.p2Up?1:0);
+          if(r){rightPad.y+=r*PADDLE_SPEED*dt;p2Target=null;}
+          else if(p2Target!==null){const d=p2Target-rightPad.y-rightPad.h/2;rightPad.y+=Math.sign(d)*Math.min(Math.abs(d),PADDLE_SPEED*1.15*dt);}
+        }
+        else if(!survival){
+          const d=aiTarget()-rightPad.y-rightPad.h/2;
+          if(Math.abs(d)>6)rightPad.y+=Math.sign(d)*Math.min(Math.abs(d),LV[level].sp*dt);
+          if(energy[1]>=5)useFire(1);
+        }
+        clampPaddle(leftPad);clampPaddle(rightPad);
+        leftPad.vy=(leftPad.y-ly)/dt;rightPad.vy=(rightPad.y-ry)/dt;
+        for(const p of [leftPad,rightPad])if(p.t>0){p.t-=dt;if(p.t<=0){resize(p,PADDLE_H);p.t=0;}}
+      }
+      function hit(b,i){
+        const p=i?rightPad:leftPad,dir=i?-1:1;
+        const rel=Math.max(-1,Math.min(1,(b.y-p.y-p.h/2)/(p.h/2)));
+        let sp=Math.hypot(b.vx,b.vy);
+        if(b.fire){sp/=1.5;b.fire=false;}
+        sp=Math.min(920,sp*1.045+12);
+        if(armed[i]){sp*=1.5;b.fire=true;armed[i]=false;shakeTime=0.25;say('🔥 CÚ ĐẬP LỬA!');}
+        else energy[i]=Math.min(5,energy[i]+1);
+        b.vx=Math.cos(rel*Math.PI/3.1)*sp*dir;b.vy=Math.sin(rel*Math.PI/3.1)*sp;
+        b.spin=p.vy*0.9;b.owner=i;
+        b.x=i?p.x-b.r:p.x+p.w+b.r;
+        rally++;
+        if(rally>bestRally){bestRally=rally;save('modern_pong_best_rally',rally);}
+        if(survival){p1Score++;if(p1Score>bestSurv){bestSurv=p1Score;save('pong_best_surv',bestSurv);}}
+        if(i===0)aiErr=(Math.random()*2-1)*LV[level].err;
+        shakeTime=Math.max(shakeTime,0.08);buzz();
+        AudioEngine.paddleHit(!i,rally);spawnSparks(b.x,b.y,i?'#fb7185':'#38bdf8',14);updateHUD();
+      }
+      function take(b){
+        const i=b.owner,k=item.k;item=null;say(ITEMS[k][2]);AudioEngine.win();
+        if(k==='long')resize(i?rightPad:leftPad,150);
+        if(k==='short')resize(i?leftPad:rightPad,60);
+        if(k==='shield')shield[i]=true;
+        if(k==='multi')for(const m of [-1,1])balls.push({...b,vy:b.vy+m*170,spin:0,trail:[]});
+      }
+      function step(dt,addTrail){
+        movePads(dt);
+        for(let i=particles.length-1;i>=0;i--){
+          const p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
+          if(p.life<=0)particles.splice(i,1);
+        }
+        bannerT-=dt;
+        if(serveTimer>0){serveTimer-=dt;return;}
+        itemT-=dt;
+        if(!item&&itemT<=0){
+          const ks=survival?['long','multi','shield']:Object.keys(ITEMS);
+          item={k:ks[Math.random()*ks.length|0],x:250+Math.random()*300,y:80+Math.random()*(H-160)};itemT=7;
+        }
+        for(const b of [...balls]){
+          if(addTrail){b.trail.push({x:b.x,y:b.y});if(b.trail.length>9)b.trail.shift();}
+          b.vy+=b.spin*dt;b.spin*=Math.pow(0.3,dt);
+          const max=Math.abs(b.vx)*1.7;b.vy=Math.max(-max,Math.min(max,b.vy));
+          b.x+=b.vx*dt;b.y+=b.vy*dt;
+          if(b.y-b.r<BORDER_PAD||b.y+b.r>H-BORDER_PAD){
+            b.y=Math.max(BORDER_PAD+b.r,Math.min(H-BORDER_PAD-b.r,b.y));
+            b.vy*=-1;b.spin=0;AudioEngine.wallHit();spawnSparks(b.x,b.y,'#94a3b8',8);
+          }
+          const L=leftPad,R=rightPad;
+          if(b.vx<0&&b.x-b.r<=L.x+L.w&&b.x>=L.x&&b.y+b.r>=L.y&&b.y-b.r<=L.y+L.h)hit(b,0);
+          else if(!survival&&b.vx>0&&b.x+b.r>=R.x&&b.x<=R.x+R.w&&b.y+b.r>=R.y&&b.y-b.r<=R.y+R.h)hit(b,1);
+          if(survival&&b.vx>0&&b.x+b.r>W-BORDER_PAD){b.vx*=-1;AudioEngine.wallHit();}
+          if(item&&b.owner>=0&&Math.hypot(b.x-item.x,b.y-item.y)<b.r+22)take(b);
+          const out=b.x<BORDER_PAD?0:b.x>W-BORDER_PAD?1:-1;
+          if(out<0)continue;
+          if(shield[out]){shield[out]=false;b.vx*=-1;b.x=out?W-BORDER_PAD-b.r:BORDER_PAD+b.r;say('Khiên đỡ!');continue;}
+          balls.splice(balls.indexOf(b),1);
+          shakeTime=0.24;buzz();AudioEngine.score(out===1);spawnSparks(b.x,b.y,out?'#38bdf8':'#fb7185',24);
+          if(survival){if(balls.length)continue;p2Score--;say('Mất 1 mạng!');}
+          else{if(out)p1Score++;else p2Score++;say(out?(isTwoPlayer?'P1 GHI ĐIỂM!':'BẠN GHI ĐIỂM!'):(isTwoPlayer?'P2 GHI ĐIỂM!':'MÁY GHI ĐIỂM!'));}
+          updateHUD();
+          if(survival?p2Score<=0:Math.max(p1Score,p2Score)>=WIN_SCORE){triggerGameOver(p1Score>p2Score);return;}
+          if(!balls.length){resetBall(survival?-1:out?1:-1);return;}
+        }
+      }
+      function drawPaddle(p,color,i){
+        ctx.fillStyle=color+'44';ctx.strokeStyle=armed[i]?'#f97316':color;ctx.lineWidth=armed[i]?5:2;
+        ctx.fillRect(p.x,p.y,p.w,p.h);ctx.strokeRect(p.x,p.y,p.w,p.h);
+        const x=i?W-190:40;
+        ctx.fillStyle=energy[i]>=5?'#f97316':'#64748b';ctx.fillRect(x,H-30,energy[i]*30,7);
+        ctx.strokeStyle='#475569';ctx.lineWidth=1;ctx.strokeRect(x,H-30,150,7);
+        if(shield[i]){ctx.fillStyle=color;ctx.fillRect(i?W-BORDER_PAD-5:BORDER_PAD,BORDER_PAD,5,H-BORDER_PAD*2);}
+      }
+      function circle(x,y,r,c){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();}
+      function text(t,x,y,size,c){ctx.font='800 '+size+'px Inter, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=c;ctx.fillText(t,x,y);}
+      function draw(){
+        ctx.save();ctx.fillStyle='#090e1a';ctx.fillRect(0,0,W,H);
+        if(shakeTime>0&&state==='PLAYING'){
+          shakeTime=Math.max(0,shakeTime-0.016);
+          ctx.translate((Math.random()-0.5)*shakeTime*22,(Math.random()-0.5)*shakeTime*22);
+        }
+        ctx.strokeStyle='#33415588';ctx.lineWidth=2;ctx.strokeRect(BORDER_PAD,BORDER_PAD,W-BORDER_PAD*2,H-BORDER_PAD*2);
+        ctx.fillStyle='#33415588';
+        for(let y=30;y<H-30;y+=20)ctx.fillRect(W/2-1,y,2,10);
+        text(String(p1Score),W*0.25,H/2,84,'#f8fafc12');
+        text(survival?'♥'.repeat(Math.max(0,p2Score)):String(p2Score),W*0.75,H/2,survival?48:84,survival?'#fb718566':'#f8fafc12');
+        drawPaddle(leftPad,'#38bdf8',0);
+        if(!survival)drawPaddle(rightPad,'#fb7185',1);
+        if(item){circle(item.x,item.y,22,ITEMS[item.k][1]);text(ITEMS[item.k][0],item.x,item.y,22,'#090e1a');}
+        for(const b of balls){
+          b.trail.forEach((t,i)=>{const k=(i+1)/b.trail.length;circle(t.x,t.y,b.r*k*(b.fire?1.5:0.75),(b.fire?'rgba(249,115,22,':'rgba(167,139,250,')+k*(b.fire?0.7:0.25)+')');});
+          circle(b.x,b.y,b.r,b.fire?'#fdba74':'#fff');
+        }
+        for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.maxLife);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,p.size,p.size);}
+        ctx.globalAlpha=1;
+        if(bannerT>0)text(banner,W/2,90,38,'#fbbf24');
+        ctx.restore();
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.04, (now - lastTime) / 1000 || 0.016);
+        lastTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      function triggerGameOver(p1Won) {
+        AudioEngine.win();
+        clearInputs();
+        state = 'GAMEOVER';
+        titleEl.textContent = survival ? 'Hết mạng!' : p1Won ? (isTwoPlayer ? 'P1 Thắng!' : 'Bạn Thắng!') : (isTwoPlayer ? 'P2 Thắng!' : 'Máy Thắng!');
+        descEl.textContent = survival ? `Điểm: ${p1Score} • Kỷ lục sinh tồn: ${bestSurv}` : `Tỷ số: ${p1Score} - ${p2Score} • Rally kỷ lục: ${bestRally}`;
+        startBtn.textContent = 'Chơi lại';
+        overlay.classList.remove('hidden');
+      }
+
+      function startGame() {
+        AudioEngine.unlock();
+        clearInputs();
+        resetGame();
+        state = 'PLAYING';
+        overlay.classList.add('hidden');
+        AudioEngine.paddleHit(true, 1);
+      }
+
+      function togglePause() {
+        if (state === 'PLAYING') {
+          clearInputs();
+          state = 'PAUSED';
+          titleEl.textContent = 'Tạm dừng';
+          descEl.textContent = 'Nhấn Tiếp tục để quay lại trận đấu.';
+          startBtn.textContent = 'Tiếp tục';
+          overlay.classList.remove('hidden');
+        } else if (state === 'PAUSED') {
+          state = 'PLAYING';
+          overlay.classList.add('hidden');
+        }
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const c = e.code;
+        if (['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown'].includes(c)) pointerActive = false;
+        if (c === 'Space') { e.preventDefault(); if (state === 'PLAYING') serveTimer = 0; }
+        if (c === 'KeyW') { e.preventDefault(); keys.p1Up = true; }
+        if (c === 'KeyS') { e.preventDefault(); keys.p1Down = true; }
+        if (c === 'ArrowUp') { e.preventDefault(); if (isTwoPlayer) keys.p2Up = true; else keys.p1Up = true; }
+        if (c === 'ArrowDown') { e.preventDefault(); if (isTwoPlayer) keys.p2Down = true; else keys.p1Down = true; }
+        if (!e.repeat && c === 'KeyP') togglePause();
+        if (c === 'KeyD') useFire(0);
+        if (c === 'ArrowLeft') { e.preventDefault(); useFire(isTwoPlayer ? 1 : 0); }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const c = e.code;
+        if (c === 'KeyW') keys.p1Up = false;
+        if (c === 'KeyS') keys.p1Down = false;
+        if (c === 'ArrowUp') { keys.p2Up = false; keys.p1Up = false; }
+        if (c === 'ArrowDown') { keys.p2Down = false; keys.p1Down = false; }
+      });
+
+      window.addEventListener('blur', () => { if (state === 'PLAYING') togglePause(); clearInputs(); });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && state === 'PLAYING') togglePause();
+      });
+
+      function drag(e) {
+        if (state !== 'PLAYING' || e.target.closest('button, input, .overlay')) return;
+        if (e.pointerType === 'mouse' && e.target !== canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const y = ((e.clientY - rect.top) / rect.height) * H;
+        if (isTwoPlayer && e.clientX > rect.left + rect.width / 2) p2Target = y;
+        else { pointerTargetY = y; pointerActive = true; }
+      }
+      window.addEventListener('pointerdown', (e) => { AudioEngine.unlock(); drag(e); });
+      window.addEventListener('pointermove', drag);
+
+      document.querySelectorAll('.mobile-pad button[data-pad]').forEach((btn) => {
+        const k = btn.dataset.pad;
+        const release = (e) => {
+          keys[k] = false;
+          btn.classList.remove('active');
+          if (e && e.pointerId !== undefined && btn.hasPointerCapture && btn.hasPointerCapture(e.pointerId)) {
+            try { btn.releasePointerCapture(e.pointerId); } catch (_) {}
+          }
+        };
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          AudioEngine.unlock();
+          keys[k] = true;
+          btn.classList.add('active');
+          if (btn.setPointerCapture) {
+            try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+          }
+        });
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointercancel', release);
+        btn.addEventListener('lostpointercapture', release);
+      });
+
+      modeBtn.addEventListener('click', () => {
+        AudioEngine.unlock();
+        if (isTwoPlayer) { isTwoPlayer = false; survival = true; }
+        else if (survival) survival = false;
+        else isTwoPlayer = true;
+        modeBtn.textContent = survival ? 'Mode: Sinh tồn' : isTwoPlayer ? 'Mode: 2P' : 'Mode: 1P AI';
+        clearInputs();
+        showP2();
+        resetGame();
+        if (state !== 'PLAYING') {
+          state = 'IDLE';
+          titleEl.textContent = 'Pong';
+          startBtn.textContent = 'Bắt đầu chơi';
+          overlay.classList.remove('hidden');
+        }
+      });
+
+      volSlider.addEventListener('input', () => {
+        AudioEngine.unlock();
+        AudioEngine.setVolume(Number(volSlider.value) / 100);
+      });
+
+      bgmBtn.addEventListener('click', () => {
+        AudioEngine.unlock();
+        const on = AudioEngine.toggleBGM();
+        bgmBtn.textContent = on ? 'BGM: ON' : 'BGM: OFF';
+      });
+
+      soundBtn.addEventListener('click', () => {
+        AudioEngine.unlock();
+        const on = AudioEngine.toggleSFX();
+        soundBtn.textContent = on ? 'SFX: ON' : 'SFX: OFF';
+      });
+
+      startBtn.addEventListener('click', startGame);
+      pauseBtn.addEventListener('click', togglePause);
+
+      function showP2() {
+        document.querySelectorAll('.pad-col')[1].style.visibility = isTwoPlayer ? 'visible' : 'hidden';
+        document.querySelector('.stat.p1 span').textContent = survival ? 'Điểm' : isTwoPlayer ? 'P1' : 'Bạn';
+        document.querySelector('.stat.p2 span').textContent = survival ? 'Mạng' : isTwoPlayer ? 'P2' : 'Máy';
+        diffBtn.style.display = isTwoPlayer || survival ? 'none' : '';
+      }
+      // bỏ focus để phím Space không bấm lại nút vừa click
+      document.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => b.blur()));
+
+      document.querySelectorAll('[data-fire]').forEach((b) => b.addEventListener('pointerdown', () => useFire(Number(b.dataset.fire))));
+      const diffBtn = document.getElementById('diffBtn');
+      diffBtn.addEventListener('click', () => { level = (level + 1) % 3; diffBtn.textContent = 'Máy: ' + LV[level].n; });
+
+      showP2();
+      resetGame();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+<script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  </script>
+</body>
+</html>
