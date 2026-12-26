@@ -281,6 +281,15 @@
         padding: 0 2px;
       }
     }
+
+    /* Nền đặc phía sau gradient để không lộ viền trắng */
+    html, body { background-color: #0f172a; }
+
+    /* iPhone mở từ màn hình chính: height 100% bị hụt đáy, dùng 100vh */
+    @media (display-mode: standalone), (display-mode: fullscreen) {
+      html, body { height: 100vh; }
+      .app { max-height: none; }
+    }
   </style>
 </head>
 <body>
