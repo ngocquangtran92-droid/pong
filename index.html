@@ -290,16 +290,24 @@
       html, body { height: 100vh; }
       .app { max-height: none; }
     }
+
+    /* Bố cục nút: cài đặt trong menu, thanh trên chỉ còn điểm + tạm dừng */
+    .hud { flex-wrap: nowrap; }
+    .stats { flex: 1; justify-content: space-around; }
+    #pauseBtn { min-height: 38px; padding: 0 14px; }
+    .overlay { justify-content: safe center; }
+    .overlay > * { flex-shrink: 0; }
+    .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(100%, 300px); margin-top: 6px; }
+    .settings button { min-height: 44px; font-size: 0.85rem; }
+    .settings .vol-wrap { grid-column: 1 / -1; min-height: 44px; gap: 10px; font-size: 0.8rem; }
+    .settings .vol-wrap input[type="range"] { flex: 1; width: auto; }
+    .touch-bar { grid-template-columns: 1fr 84px 1fr; gap: 10px; }
+    .touch-side button, .fire-btn { width: 100%; height: 60px; font-size: 1.05rem; }
   </style>
 </head>
 <body>
   <div class="app">
     <header class="hud">
-      <div class="brand">
-        <span class="brand-dot"></span>
-        <span class="brand-title">Pong</span>
-      </div>
-
       <div class="stats">
         <div class="stat p1"><span>Bạn</span><strong id="p1Score">0</strong></div>
         <div class="stat p2"><span>Máy</span><strong id="p2Score">0</strong></div>
@@ -307,24 +315,22 @@
         <div class="stat best"><span>Kỷ lục</span><strong id="best">0</strong></div>
       </div>
 
-      <div class="actions">
-        <div class="vol-wrap" title="Âm lượng tổng">
-          <span>Vol</span>
-          <input id="volSlider" type="range" min="0" max="100" value="82" />
-        </div>
-        <button id="diffBtn" title="Độ khó">Máy: Vừa</button>
-        <button id="bgmBtn" title="Nhạc nền">BGM: ON</button>
-        <button id="soundBtn" title="Hiệu ứng âm thanh">SFX: ON</button>
-        <button id="pauseBtn" title="Tạm dừng">Tạm dừng</button>
-      </div>
+      <button id="pauseBtn" title="Tạm dừng">⏸ Dừng</button>
     </header>
 
     <div class="stage">
       <canvas id="game"></canvas>
       <div class="overlay" id="overlay">
         <h1 id="title">Pong</h1>
-        <p id="desc">Chạm 7 điểm để thắng. Vợt bạn ở dưới, máy ở trên. Vuốt ngang hoặc dùng 2 nút ◀ P1 / P1 ▶ ở dưới. Nút 🔥 để đập lửa.</p>
+        <p id="desc">Chạm 7 điểm để thắng. Vợt bạn ở dưới, máy ở trên. Kéo ngón tay trong sân để di chuyển vợt, vung lên để đánh mạnh. Nút ◀ ▶ đi ngang. Nút 🔥 để đập lửa.</p>
         <button class="primary" id="startBtn">Bắt đầu chơi</button>
+        <div class="settings">
+          <button id="moveBtn" title="Kiểu di chuyển">Kiểu: Tự do</button>
+          <button id="diffBtn" title="Độ khó">Máy: Vừa</button>
+          <button id="bgmBtn" title="Nhạc nền">BGM: ON</button>
+          <button id="soundBtn" title="Hiệu ứng âm thanh">SFX: ON</button>
+          <label class="vol-wrap"><span>Âm lượng</span><input id="volSlider" type="range" min="0" max="100" value="82" /></label>
+        </div>
       </div>
     </div>
 
@@ -339,7 +345,7 @@
     </div>
 
     <div class="footer-hint">
-      <span>A/D hoặc ←/→ • Vuốt ngang hoặc nút dưới • Lửa: F • Space giao bóng • P tạm dừng</span>
+      <span>A/D hoặc ←/→ • W/S lên xuống • Kéo hoặc nút dưới • Lửa: F • Space giao bóng • P tạm dừng</span>
       <span>Bản dọc tối ưu tai thỏ &amp; cảm ứng</span>
     </div>
   </div>
@@ -470,6 +476,13 @@
       const save = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (_) {} };
       try { bestRally = Number(localStorage.getItem('modern_pong_best_rally')) || 0; } catch (_) {}
 
+      // Kiểu di chuyển: tự do (air hockey) hoặc cổ điển (chỉ ngang)
+      const moveBtn = document.getElementById('moveBtn');
+      const TOP_Y = BORDER_PAD + 34, BOT_Y = H - BORDER_PAD - 34 - PAD_H;
+      const MIN_Y = H / 2 + 30, FREE_SPEED = 1400, AI_REACH = 60;
+      let free = true;
+      try { free = localStorage.getItem('pong_move') !== 'classic'; } catch (_) {}
+
       let state = 'IDLE';
       let p1Score = 0, p2Score = 0, rally = 0, serveTimer = 0.65, shakeTime = 0, lastTime = 0;
 
@@ -486,10 +499,10 @@
 
       // Multi-touch pointer tracking by pointerId
       const activePointers = new Map(); // pointerId -> { x: number }
-      const keys = { p1Left: false, p1Right: false };
+      const keys = { p1Left: false, p1Right: false, up: false, down: false };
 
       function clearInputs() {
-        keys.p1Left = keys.p1Right = false;
+        keys.p1Left = keys.p1Right = keys.up = keys.down = false;
         activePointers.clear();
         document.querySelectorAll('.touch-bar button').forEach((b) => b.classList.remove('active'));
       }
@@ -525,6 +538,7 @@
         p1Score = 0; p2Score = 0; shakeTime = 0; particles = []; item = null; itemT = 5; bannerT = 0;
         energy = [0, 0]; armed = [false, false]; shield = [false, false];
         for (const p of [topPad, botPad]) { p.w = PAD_W; p.t = 0; p.vx = 0; p.x = W / 2 - PAD_W / 2; }
+        topPad.y = TOP_Y; botPad.y = BOT_Y; topPad.vy = botPad.vy = 0;
         resetBall();
       }
 
@@ -539,14 +553,28 @@
       }
 
       function movePads(dt) {
-        const tx = topPad.x, bx = botPad.x;
+        const tx = topPad.x, bx = botPad.x, ty = topPad.y, by = botPad.y;
         // Direct pointer tracking for responsiveness on touch screens
-        let p1PtrX = null;
-        for (const pt of activePointers.values()) p1PtrX = pt.x;
+        let p1PtrX = null, p1PtrY = null;
+        for (const pt of activePointers.values()) { p1PtrX = pt.x; p1PtrY = pt.y; }
 
         const k1 = (keys.p1Right ? 1 : 0) - (keys.p1Left ? 1 : 0);
         if (k1) botPad.x += k1 * PAD_SPEED * dt;
         else if (p1PtrX !== null) botPad.x = p1PtrX - botPad.w / 2;
+
+        if (free) {
+          const ky = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+          const max = FREE_SPEED * dt, near = (d) => Math.max(-max, Math.min(max, d));
+          if (ky) botPad.y += ky * PAD_SPEED * dt;
+          else if (p1PtrY !== null) botPad.y += near(p1PtrY - 50 - botPad.y); // vợt nằm trên ngón tay
+          if (!k1 && p1PtrX !== null) botPad.x = bx + near(p1PtrX - botPad.w / 2 - bx);
+          botPad.y = Math.max(MIN_Y, Math.min(BOT_Y, botPad.y));
+
+          // Máy lao ra đón khi bóng tới gần, rồi lùi về
+          const lunge = balls.some((b) => b.vy < 0 && b.y < 230 && b.y > topPad.y + topPad.h + b.r);
+          const dy = (lunge ? TOP_Y + AI_REACH : TOP_Y) - topPad.y;
+          topPad.y += Math.sign(dy) * Math.min(Math.abs(dy), LV[level].sp * 0.6 * dt);
+        }
 
         {
           const d = aiTargetX() - (topPad.x + topPad.w / 2);
@@ -556,6 +584,7 @@
 
         clampPaddle(topPad); clampPaddle(botPad);
         topPad.vx = (topPad.x - tx) / dt; botPad.vx = (botPad.x - bx) / dt;
+        topPad.vy = (topPad.y - ty) / dt; botPad.vy = (botPad.y - by) / dt;
         for (const p of [topPad, botPad]) if (p.t > 0) { p.t -= dt; if (p.t <= 0) { resize(p, PAD_W); p.t = 0; } }
       }
 
@@ -565,6 +594,9 @@
         let sp = Math.hypot(b.vx, b.vy);
         if (b.fire) { sp /= 1.5; b.fire = false; }
         sp = Math.min(920, sp * 1.045 + 12);
+        // Vung vợt về phía bóng thì bóng nhanh hơn
+        const swing = Math.max(0, p.vy * dirY);
+        sp = Math.min(920, sp + Math.min(260, swing * 0.3));
         if (armed[i]) { sp *= 1.5; b.fire = true; armed[i] = false; shakeTime = 0.25; say('🔥 CÚ ĐẬP LỬA!'); }
         else energy[i] = Math.min(5, energy[i] + 1);
         b.vx = Math.sin(rel * Math.PI / 3.1) * sp;
@@ -617,7 +649,12 @@
           if (b.vy < 0 && b.y - b.r <= topPad.y + topPad.h && b.y + b.r >= topPad.y && b.x + b.r >= topPad.x && b.x - b.r <= topPad.x + topPad.w) hit(b, 0);
           else if (b.vy > 0 && b.y + b.r >= botPad.y && b.y - b.r <= botPad.y + botPad.h && b.x + b.r >= botPad.x && b.x - b.r <= botPad.x + botPad.w) hit(b, 1);
 
-          
+          // Vợt đuổi kịp bóng vừa đánh thì đẩy bóng đi, không cho xuyên qua
+          if (free && b.owner === 1 && b.vy < 0 && botPad.vy < 0 && b.y + b.r > botPad.y && b.y - b.r < botPad.y + botPad.h && b.x + b.r >= botPad.x && b.x - b.r <= botPad.x + botPad.w) {
+            b.y = botPad.y - b.r;
+            b.vy = -Math.min(920, Math.max(-b.vy, -botPad.vy * 1.05));
+          }
+
           if (item && Math.hypot(b.x - item.x, b.y - item.y) < b.r + 22) take(b);
 
           const out = b.y < BORDER_PAD ? 0 : b.y > H - BORDER_PAD ? 1 : -1;
@@ -740,16 +777,22 @@
         return (e.clientX - r.left - (r.width - W * s) / 2) / s;
       }
 
+      function toGameY(e) {
+        const r = canvas.getBoundingClientRect();
+        const s = Math.min(r.width / W, r.height / H);
+        return (e.clientY - r.top - (r.height - H * s) / 2) / s;
+      }
+
       // Pointer drag with pointerId tracking
       canvas.addEventListener('pointerdown', (e) => {
         AudioEngine.unlock();
         if (state !== 'PLAYING') return;
-        activePointers.set(e.pointerId, { x: toGameX(e) });
+        activePointers.set(e.pointerId, { x: toGameX(e), y: toGameY(e) });
         try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       });
       canvas.addEventListener('pointermove', (e) => {
         const cur = activePointers.get(e.pointerId);
-        if (cur) cur.x = toGameX(e);
+        if (cur) { cur.x = toGameX(e); cur.y = toGameY(e); }
       });
       const releasePtr = (e) => { activePointers.delete(e.pointerId); };
       canvas.addEventListener('pointerup', releasePtr);
@@ -792,11 +835,15 @@
         if (c === 'KeyD') { e.preventDefault(); keys.p1Right = true; }
         if (c === 'ArrowLeft') { e.preventDefault(); keys.p1Left = true; }
         if (c === 'ArrowRight') { e.preventDefault(); keys.p1Right = true; }
+        if (c === 'KeyW' || c === 'ArrowUp') { e.preventDefault(); keys.up = true; }
+        if (c === 'KeyS' || c === 'ArrowDown') { e.preventDefault(); keys.down = true; }
         if (!e.repeat && c === 'KeyP') togglePause();
         if (c === 'KeyF') useFire(1);
       });
       window.addEventListener('keyup', (e) => {
         const c = e.code;
+        if (c === 'KeyW' || c === 'ArrowUp') keys.up = false;
+        if (c === 'KeyS' || c === 'ArrowDown') keys.down = false;
         if (c === 'KeyA') keys.p1Left = false;
         if (c === 'KeyD') keys.p1Right = false;
         if (c === 'ArrowLeft') keys.p1Left = false;
@@ -805,6 +852,12 @@
 
       window.addEventListener('blur', () => { if (state === 'PLAYING') togglePause(); clearInputs(); });
       document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'PLAYING') togglePause(); });
+      const showMove = () => { moveBtn.textContent = 'Kiểu: ' + (free ? 'Tự do' : 'Cổ điển'); };
+      showMove();
+      moveBtn.addEventListener('click', () => {
+        free = !free; save('pong_move', free ? 'free' : 'classic');
+        topPad.y = TOP_Y; botPad.y = BOT_Y; showMove();
+      });
       diffBtn.addEventListener('click', () => { level = (level + 1) % 3; diffBtn.textContent = 'Máy: ' + LV[level].n; });
       volSlider.addEventListener('input', () => { AudioEngine.unlock(); AudioEngine.setVolume(Number(volSlider.value) / 100); });
       bgmBtn.addEventListener('click', () => { AudioEngine.unlock(); bgmBtn.textContent = AudioEngine.toggleBGM() ? 'BGM: ON' : 'BGM: OFF'; });
