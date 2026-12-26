@@ -262,6 +262,12 @@
       touch-action: none;
     }
 
+    /* Chữ vẽ bằng CSS nên nhấn giữ không bôi đen được */
+    .touch-bar button::before {
+      content: attr(data-label);
+      pointer-events: none;
+    }
+
     .footer-hint {
       display: none;
     }
@@ -315,11 +321,11 @@
 
     <div class="touch-bar" aria-label="Điều khiển cảm ứng">
       <div class="touch-side left">
-        <button data-pad="p1Left">◀ P1</button>
+        <button data-pad="p1Left" data-label="◀ P1" aria-label="Sang trái"></button>
       </div>
-      <button class="fire-btn" data-fire="0" title="Đập lửa P1">🔥</button>
+      <button class="fire-btn" data-fire="1" title="Đập lửa P1" data-label="🔥" aria-label="Đập lửa"></button>
       <div class="touch-side right">
-        <button data-pad="p1Right">P1 ▶</button>
+        <button data-pad="p1Right" data-label="P1 ▶" aria-label="Sang phải"></button>
       </div>
     </div>
 
@@ -343,7 +349,6 @@
       const descEl = document.getElementById('desc');
       const startBtn = document.getElementById('startBtn');
       const pauseBtn = document.getElementById('pauseBtn');
-      const modeBtn = document.getElementById('modeBtn');
       const diffBtn = document.getElementById('diffBtn');
       const soundBtn = document.getElementById('soundBtn');
       const bgmBtn = document.getElementById('bgmBtn');
@@ -369,7 +374,7 @@
 
       const AudioEngine = (() => {
         let ctx = null, masterGain = null, compressor = null, bgmTimer = null, bgmStep = 0;
-        let sfxEnabled = true, bgmEnabled = true, volume = 0.82;
+        let sfxEnabled = true, bgmEnabled = true, playing = false, volume = 0.82;
 
         function ensure() {
           if (ctx) {
@@ -413,7 +418,7 @@
           if (bgmTimer) return;
           const bass = [110, 146.83, 164.81, 146.83, 130.81, 164.81, 196.0, 164.81];
           bgmTimer = setInterval(() => {
-            if (!ctx || !bgmEnabled || ctx.state !== 'running') return;
+            if (!ctx || !bgmEnabled || !playing || ctx.state !== 'running') return;
             const n = bass[bgmStep % bass.length];
             bgmStep++;
             const t0 = ctx.currentTime;
@@ -432,6 +437,7 @@
         }
         return {
           unlock() { ensure(); },
+          setPlaying(v) { playing = v; },
           setVolume(v) { volume = v; updateMaster(); },
           toggleSFX() { sfxEnabled = !sfxEnabled; updateMaster(); return sfxEnabled; },
           toggleBGM() { bgmEnabled = !bgmEnabled; return bgmEnabled; },
@@ -441,8 +447,8 @@
             const f0 = (isTop ? 520 : 440) * boost;
             playTone(f0, f0 * 1.25, 0.085, 'triangle', 0.36);
           },
-          score(isP1) {
-            const seq = isP1 ? [523.25, 659.25, 783.99] : [330, 261.63, 196];
+          score(playerScored) {
+            const seq = playerScored ? [523.25, 659.25, 783.99] : [330, 261.63, 196];
             seq.forEach((f, idx) => playTone(f, f * 1.02, 0.14, 'sawtooth', 0.28, idx * 0.07));
           },
           win() {
@@ -451,9 +457,8 @@
         };
       })();
 
-      let bestRally = 0, bestSurv = 0;
+      let bestRally = 0;
       const save = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (_) {} };
-      try { bestSurv = Number(localStorage.getItem('pong_best_surv')) || 0; } catch (_) {}
       try { bestRally = Number(localStorage.getItem('modern_pong_best_rally')) || 0; } catch (_) {}
 
       let state = 'IDLE';
@@ -471,11 +476,11 @@
       const buzz = () => { try { if (navigator.vibrate) navigator.vibrate(18); } catch (_) {} };
 
       // Multi-touch pointer tracking by pointerId
-      const activePointers = new Map(); // pointerId -> { pad: 0|1, x: number }
-      const keys = { p1Left: false, p1Right: false, p2Left: false, p2Right: false };
+      const activePointers = new Map(); // pointerId -> { x: number }
+      const keys = { p1Left: false, p1Right: false };
 
       function clearInputs() {
-        keys.p1Left = keys.p1Right = keys.p2Left = keys.p2Right = false;
+        keys.p1Left = keys.p1Right = false;
         activePointers.clear();
         document.querySelectorAll('.touch-bar button').forEach((b) => b.classList.remove('active'));
       }
@@ -527,11 +532,8 @@
       function movePads(dt) {
         const tx = topPad.x, bx = botPad.x;
         // Direct pointer tracking for responsiveness on touch screens
-        let p1PtrX = null, p2PtrX = null;
-        for (const pt of activePointers.values()) {
-          if (pt.pad === 0) p1PtrX = pt.x;
-          else p2PtrX = pt.x;
-        }
+        let p1PtrX = null;
+        for (const pt of activePointers.values()) p1PtrX = pt.x;
 
         const k1 = (keys.p1Right ? 1 : 0) - (keys.p1Left ? 1 : 0);
         if (k1) botPad.x += k1 * PAD_SPEED * dt;
@@ -540,7 +542,7 @@
         {
           const d = aiTargetX() - (topPad.x + topPad.w / 2);
           if (Math.abs(d) > 6) topPad.x += Math.sign(d) * Math.min(Math.abs(d), LV[level].sp * dt);
-          if (energy[1] >= 5) useFire(1);
+          if (energy[0] >= 5) useFire(0);
         }
 
         clampPaddle(topPad); clampPaddle(botPad);
@@ -558,7 +560,7 @@
         else energy[i] = Math.min(5, energy[i] + 1);
         b.vx = Math.sin(rel * Math.PI / 3.1) * sp;
         b.vy = Math.cos(rel * Math.PI / 3.1) * sp * dirY;
-        b.spin = p.vx * 0.6;
+        b.spin = Math.max(-900, Math.min(900, p.vx)) * 0.6;
         b.owner = i;
         b.y = i ? p.y - b.r : p.y + p.h + b.r;
         rally++;
@@ -570,7 +572,7 @@
       }
 
       function take(b) {
-        const i = b.owner < 0 ? (b.vy < 0 ? 0 : 1) : b.owner, k = item.k;
+        const i = b.owner < 0 ? (b.vy < 0 ? 1 : 0) : b.owner, k = item.k;
         item = null; say(ITEMS[k][2]); AudioEngine.win();
         if (k === 'long') resize(i ? botPad : topPad, 165);
         if (k === 'short') resize(i ? topPad : botPad, 64);
@@ -615,7 +617,7 @@
 
           balls.splice(balls.indexOf(b), 1);
           const remaining = balls.length;
-          shakeTime = 0.24; buzz(); AudioEngine.score(out === 1); spawnSparks(b.x, b.y, out ? '#38bdf8' : '#fb7185', 24);
+          shakeTime = 0.24; buzz(); AudioEngine.score(out === 0); spawnSparks(b.x, b.y, out ? '#38bdf8' : '#fb7185', 24);
           if (remaining === 0) {
             if (out === 0) p1Score++; else p2Score++;
             say(out === 0 ? 'BẠN GHI ĐIỂM!' : 'MÁY GHI ĐIỂM!');
@@ -638,12 +640,13 @@
         ctx.strokeStyle = armed[i] ? '#f97316' : color;
         ctx.lineWidth = armed[i] ? 5 : 2.5;
         ctx.beginPath();
-        ctx.roundRect(p.x, p.y, p.w, p.h, 8);
+        if (ctx.roundRect) ctx.roundRect(p.x, p.y, p.w, p.h, 8);
+        else ctx.rect(p.x, p.y, p.w, p.h); // iOS < 16
         ctx.fill();
         ctx.stroke();
 
         // Energy bar on left/right of arena
-        const barX = i === 0 ? 24 : W - 134;
+        const barX = i === 1 ? 24 : W - 134;
         const barY = H / 2 - 4;
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(barX, barY, 110, 7);
@@ -676,8 +679,8 @@
         text(String(p2Score), W / 2, H * 0.25, 84, '#fb718518');
         text(String(p1Score), W / 2, H * 0.75, 84, '#38bdf818');
 
-        drawPad(topPad, '#fb7185', 1);
-        drawPad(botPad, '#38bdf8', 0);
+        drawPad(topPad, '#fb7185', 0);
+        drawPad(botPad, '#38bdf8', 1);
 
         if (item) { circle(item.x, item.y, 22, ITEMS[item.k][1]); text(ITEMS[item.k][0], item.x, item.y, 22, '#090e1a'); }
         for (const b of balls) {
@@ -699,7 +702,7 @@
       }
 
       function triggerGameOver(p1Won) {
-        AudioEngine.win(); clearInputs(); state = 'GAMEOVER';
+        AudioEngine.win(); clearInputs(); state = 'GAMEOVER'; AudioEngine.setPlaying(false);
         titleEl.textContent = p1Won ? 'Bạn Thắng!' : 'Máy Thắng!';
         descEl.textContent = `Tỷ số: ${p1Score} - ${p2Score} • Rally kỷ lục: ${bestRally}`;
         startBtn.textContent = 'Chơi lại';
@@ -707,42 +710,47 @@
       }
 
       function startGame() {
-        AudioEngine.unlock(); clearInputs(); resetGame(); state = 'PLAYING';
+        AudioEngine.unlock(); clearInputs(); resetGame(); state = 'PLAYING'; AudioEngine.setPlaying(true);
         overlay.classList.add('hidden'); AudioEngine.paddleHit(true, 1);
       }
 
       function togglePause() {
         if (state === 'PLAYING') {
-          clearInputs(); state = 'PAUSED';
+          clearInputs(); state = 'PAUSED'; AudioEngine.setPlaying(false);
           titleEl.textContent = 'Tạm dừng'; descEl.textContent = 'Nhấn Tiếp tục để quay lại trận đấu.';
           startBtn.textContent = 'Tiếp tục'; overlay.classList.remove('hidden');
         } else if (state === 'PAUSED') {
-          state = 'PLAYING'; overlay.classList.add('hidden');
+          state = 'PLAYING'; AudioEngine.setPlaying(true); overlay.classList.add('hidden');
         }
+      }
+
+      // Đổi toạ độ màn hình sang toạ độ sân (bù phần viền do object-fit: contain)
+      function toGameX(e) {
+        const r = canvas.getBoundingClientRect();
+        const s = Math.min(r.width / W, r.height / H);
+        return (e.clientX - r.left - (r.width - W * s) / 2) / s;
       }
 
       // Pointer drag with pointerId tracking
       canvas.addEventListener('pointerdown', (e) => {
         AudioEngine.unlock();
         if (state !== 'PLAYING') return;
-        const rect = canvas.getBoundingClientRect();
-        const x = ((e.clientX - rect.left) / rect.width) * W;
-        const y = ((e.clientY - rect.top) / rect.height) * H;
-        const pad = 0;
-        activePointers.set(e.pointerId, { pad, x });
+        activePointers.set(e.pointerId, { x: toGameX(e) });
         try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       });
       canvas.addEventListener('pointermove', (e) => {
-        if (!activePointers.has(e.pointerId)) return;
-        const rect = canvas.getBoundingClientRect();
-        const x = ((e.clientX - rect.left) / rect.width) * W;
         const cur = activePointers.get(e.pointerId);
-        cur.x = x;
+        if (cur) cur.x = toGameX(e);
       });
       const releasePtr = (e) => { activePointers.delete(e.pointerId); };
       canvas.addEventListener('pointerup', releasePtr);
       canvas.addEventListener('pointercancel', releasePtr);
       canvas.addEventListener('lostpointercapture', releasePtr);
+
+      // Chặn nhấn giữ / chạm đúp bôi đen chữ trên cả thanh nút
+      const touchBar = document.querySelector('.touch-bar');
+      ['touchstart', 'touchmove', 'touchend'].forEach((n) => touchBar.addEventListener(n, (e) => e.preventDefault(), { passive: false }));
+      ['selectstart', 'contextmenu', 'dblclick'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault()));
 
       // Touch buttons
       document.querySelectorAll('[data-pad]').forEach((btn) => {
@@ -776,14 +784,14 @@
         if (c === 'ArrowLeft') { e.preventDefault(); keys.p1Left = true; }
         if (c === 'ArrowRight') { e.preventDefault(); keys.p1Right = true; }
         if (!e.repeat && c === 'KeyP') togglePause();
-        if (c === 'KeyF') useFire(0);
+        if (c === 'KeyF') useFire(1);
       });
       window.addEventListener('keyup', (e) => {
         const c = e.code;
         if (c === 'KeyA') keys.p1Left = false;
         if (c === 'KeyD') keys.p1Right = false;
-        if (c === 'ArrowLeft') { keys.p2Left = false; keys.p1Left = false; }
-        if (c === 'ArrowRight') { keys.p2Right = false; keys.p1Right = false; }
+        if (c === 'ArrowLeft') keys.p1Left = false;
+        if (c === 'ArrowRight') keys.p1Right = false;
       });
 
       window.addEventListener('blur', () => { if (state === 'PLAYING') togglePause(); clearInputs(); });
@@ -792,7 +800,7 @@
       volSlider.addEventListener('input', () => { AudioEngine.unlock(); AudioEngine.setVolume(Number(volSlider.value) / 100); });
       bgmBtn.addEventListener('click', () => { AudioEngine.unlock(); bgmBtn.textContent = AudioEngine.toggleBGM() ? 'BGM: ON' : 'BGM: OFF'; });
       soundBtn.addEventListener('click', () => { AudioEngine.unlock(); soundBtn.textContent = AudioEngine.toggleSFX() ? 'SFX: ON' : 'SFX: OFF'; });
-      startBtn.addEventListener('click', startGame);
+      startBtn.addEventListener('click', () => (state === 'PAUSED' ? togglePause() : startGame()));
       pauseBtn.addEventListener('click', togglePause);
       document.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => b.blur()));
 
