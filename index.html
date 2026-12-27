@@ -332,6 +332,22 @@
     .stats .stat { flex-direction: row; align-items: baseline; gap: 5px; padding-top: 0; padding-bottom: 0; min-height: 0; }
     .stats .stat strong { font-size: .95rem; margin: 0; }
     #pauseBtn { min-height: 38px; }
+    /* Ô cài đặt cùng kiểu game xếp hình */
+    .settings button { min-height: 76px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1.5px solid var(--c); border-radius: 16px; background: color-mix(in srgb, var(--c) 14%, #0f172a); }
+    .settings i { font-style: normal; font-size: 1.3rem; pointer-events: none; }
+    .settings button span { font-size: .7rem; color: #cbd5e1; font-weight: 500; pointer-events: none; }
+    .settings em { font-style: normal; font-size: .75rem; font-weight: 800; background: var(--c); color: #0b1120; border-radius: 999px; padding: 1px 12px; pointer-events: none; }
+    .overlay > * { flex-shrink: 0; }
+    /* Thanh âm lượng */
+    .settings .vol-wrap { display: flex; align-items: center; gap: 10px; padding: 0 14px; min-height: 56px; border: 1.5px solid #a78bfa; border-radius: 16px; background: color-mix(in srgb, #a78bfa 14%, #0f172a); }
+    .settings .vol-wrap span { font-size: .75rem; color: #cbd5e1; white-space: nowrap; }
+    .settings .vol-wrap b { min-width: 46px; text-align: center; font-size: .75rem; background: #a78bfa; color: #0b1120; border-radius: 999px; padding: 2px 6px; }
+    .settings .vol-wrap input[type="range"] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 36px; margin: 0; background: transparent; touch-action: none; outline: none; border: 0; box-shadow: none; }
+    .vol-wrap input::-webkit-slider-runnable-track { height: 10px; border-radius: 999px; background: linear-gradient(90deg, #38bdf8, #a78bfa) 0 / var(--v, 82%) 100% no-repeat, rgba(148,163,184,.25); }
+    .vol-wrap input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -8px; border-radius: 50%; background: #fff; border: 4px solid #a78bfa; box-shadow: 0 0 10px rgba(167,139,250,.7); }
+    .vol-wrap input::-moz-range-track { height: 10px; border-radius: 999px; background: rgba(148,163,184,.25); }
+    .vol-wrap input::-moz-range-progress { height: 10px; border-radius: 999px; background: #a78bfa; }
+    .vol-wrap input::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 4px solid #a78bfa; }
   </style>
 </head>
 <body>
@@ -360,7 +376,7 @@
           <button id="winBtn" title="Điểm thắng">Thắng: 7 điểm</button>
           <button id="bgmBtn" title="Nhạc nền">Nhạc nền: Bật</button>
           <button id="soundBtn" title="Tiếng đánh bóng, ghi điểm">Tiếng động: Bật</button>
-          <label class="vol-wrap"><span>Âm lượng</span><input id="volSlider" type="range" min="0" max="100" value="82" /></label>
+          <label class="vol-wrap"><span>Âm lượng</span><input id="volSlider" type="range" min="0" max="100" value="82" /><b id="volText">82%</b></label>
         </div>
       </div>
     </div>
@@ -506,7 +522,7 @@
 
       // Vợt di chuyển tự do trong nửa sân (kiểu air hockey)
       const TOP_Y = BORDER_PAD + 34, BOT_Y = H - BORDER_PAD - 34 - PAD_H;
-      const MIN_SPEED = 340, MIN_Y = H / 2 + 30, FREE_SPEED = 1400, AI_REACH = 60;
+      const MIN_SPEED = 340, MIN_Y = H / 2 + 12, MAX_Y = H - BORDER_PAD - PAD_H - 2, AI_MIN_Y = BORDER_PAD + 2, AI_MAX_Y = H / 2 - 12 - PAD_H, FREE_SPEED = 1400;
 
       let state = 'IDLE';
       let p1Score = 0, p2Score = 0, rally = 0, serveTimer = 0.65, shakeTime = 0, lastTime = 0;
@@ -516,7 +532,7 @@
 
       let balls = [], particles = [], item = null, itemT = 5, aiErr = 0, banner = '', bannerT = 0;
       let energy = [0, 0], armed = [false, false], shield = [false, false];
-      const LV = [{ n: 'Dễ', sp: 280, err: 72 }, { n: 'Vừa', sp: 400, err: 32 }, { n: 'Khó', sp: 560, err: 6 }, { n: 'Siêu Khó', sp: 600, err: 42, smart: true }];
+      const LV = [{ n: 'Dễ', sp: 280, err: 89, reach: 340 }, { n: 'Vừa', sp: 400, err: 75, reach: 340 }, { n: 'Khó', sp: 560, err: 69, reach: 340 }, { n: 'Siêu Khó', sp: 600, err: 39, reach: 340, smart: true }];
       let level = 1;
       const ITEMS = { long: ['↕', '#34d399', 'Vợt dài!'], short: ['✂', '#fb7185', 'Đối thủ bị ngắn!'], multi: ['3', '#fbbf24', '3 bóng!'], shield: ['🛡', '#38bdf8', 'Có khiên!'] };
       const say = (t) => { banner = t; bannerT = 1.1; };
@@ -602,12 +618,17 @@
           if (ky) botPad.y += ky * PAD_SPEED * dt;
           else if (p1PtrY !== null) botPad.y += near(p1PtrY - 50 - botPad.y); // vợt nằm trên ngón tay
           if (!k1 && p1PtrX !== null) botPad.x = bx + near(p1PtrX - botPad.w / 2 - bx);
-          botPad.y = Math.max(MIN_Y, Math.min(BOT_Y, botPad.y));
+          botPad.y = Math.max(MIN_Y, Math.min(MAX_Y, botPad.y));
 
-          // Máy lao ra đón khi bóng tới gần, rồi lùi về
-          const lunge = balls.some((b) => b.vy < 0 && b.y < 230 && b.y > topPad.y + topPad.h + b.r);
-          const dy = (lunge ? TOP_Y + AI_REACH : TOP_Y) - topPad.y;
-          topPad.y += Math.sign(dy) * Math.min(Math.abs(dy), LV[level].sp * 0.6 * dt);
+          // Máy đi khắp nửa sân trên: bóng đang tới thì tiến lên đập, bóng đi xa thì lùi về
+          const L = LV[level], front = topPad.y + topPad.h;
+          const coming = balls.find((b) => b.vy < 0 && b.y > front + b.r && b.y < front + L.reach + 140);
+          const behind = balls.some((b) => b.y < topPad.y + topPad.h / 2 && Math.abs(b.x - topPad.x - topPad.w / 2) < topPad.w / 2 + 20);
+          let ay = AI_MIN_Y; // chờ bóng ở sát đáy sân mình
+          if (coming) ay = Math.min(TOP_Y + L.reach, coming.y - topPad.h - coming.r);
+          const dy = Math.max(AI_MIN_Y, Math.min(AI_MAX_Y, ay)) - topPad.y;
+          // bóng đã lọt ra sau thì đứng yên, tránh tự hất vào lưới nhà
+          if (!behind) topPad.y += Math.sign(dy) * Math.min(Math.abs(dy), L.sp * 0.6 * dt);
         }
 
         {
@@ -707,9 +728,12 @@
           backHit(b, topPad, -1); backHit(b, botPad, 1);
 
           // Vợt đuổi kịp bóng vừa đánh thì đẩy bóng đi, không cho xuyên qua
-          if (b.owner === 1 && b.vy < 0 && botPad.vy < 0 && b.y + b.r > botPad.y && b.y - b.r < botPad.y + botPad.h && b.x + b.r >= botPad.x && b.x - b.r <= botPad.x + botPad.w) {
-            b.y = botPad.y - b.r;
-            b.vy = -Math.min(920, Math.max(-b.vy, -botPad.vy * 1.05));
+          for (const [p, i, dir] of [[topPad, 0, 1], [botPad, 1, -1]]) {
+            if (b.owner !== i || b.vy * dir <= 0 || p.vy * dir <= 0) continue;
+            if (b.y + b.r > p.y && b.y - b.r < p.y + p.h && b.x + b.r >= p.x && b.x - b.r <= p.x + p.w) {
+              b.y = dir > 0 ? p.y + p.h + b.r : p.y - b.r;
+              b.vy = dir * Math.min(920, Math.max(Math.abs(b.vy), Math.abs(p.vy) * 1.05));
+            }
           }
 
           if (item && Math.hypot(b.x - item.x, b.y - item.y) < b.r + 22) take(b);
@@ -923,14 +947,32 @@
       window.addEventListener('blur', () => { if (state === 'PLAYING') togglePause(); clearInputs(); });
       document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'PLAYING') togglePause(); });
       const winBtn = document.getElementById('winBtn');
-      const showWin = () => { winBtn.textContent = 'Thắng: ' + winPick + ' điểm' + (state === 'PAUSED' && winPick !== winScore ? ' (trận sau)' : ''); };
+      // Ô cài đặt: biểu tượng, tên, nhãn trạng thái; màu viền theo trạng thái
+      function tile(b, icon, name, value, color) {
+        b.innerHTML = `<i>${icon}</i><span>${name}</span><em>${value}</em>`;
+        b.style.cssText = '--c:' + color;
+      }
+      const showLevel = () => tile(diffBtn, ['🙂', '😎', '🔥', '👑'][level], 'Độ khó', LV[level].n, ['#34d399', '#38bdf8', '#ff9f1c', '#fb7185'][level]);
+      const showBGM = (on) => tile(bgmBtn, on ? '🎵' : '🔕', 'Nhạc nền', on ? 'Bật' : 'Tắt', on ? '#a78bfa' : '#64748b');
+      const showSFX = (on) => tile(soundBtn, on ? '🔊' : '🔇', 'Tiếng động', on ? 'Bật' : 'Tắt', on ? '#22d3ee' : '#64748b');
+      // Thanh âm lượng: tô màu theo mức và hiện phần trăm
+      const volEl = document.getElementById('volSlider');
+      const showVol = () => {
+        const v = Number(volEl.value) || 0;
+        volEl.style.setProperty?.('--v', v + '%');
+        document.getElementById('volText').textContent = v + '%';
+      };
+      volEl.addEventListener('input', showVol);
+      showVol();
+      const showWin = () => tile(winBtn, '🏆', state === 'PAUSED' && winPick !== winScore ? 'Thắng (trận sau)' : 'Điểm thắng', winPick + ' điểm', '#fbbf24');
+      showLevel(); showBGM(true); showSFX(true);
       showWin();
       winBtn.addEventListener('click', () => { winPick = winPick === 7 ? 11 : 7; save('pong_win', String(winPick)); showWin(); });
       startBtn.addEventListener('click', showWin);
-      diffBtn.addEventListener('click', () => { level = (level + 1) % LV.length; diffBtn.textContent = 'Độ khó: ' + LV[level].n; document.getElementById('levelName').textContent = LV[level].n; });
+      diffBtn.addEventListener('click', () => { level = (level + 1) % LV.length; showLevel(); document.getElementById('levelName').textContent = LV[level].n; });
       volSlider.addEventListener('input', () => { AudioEngine.unlock(); AudioEngine.setVolume(Number(volSlider.value) / 100); });
-      bgmBtn.addEventListener('click', () => { AudioEngine.unlock(); bgmBtn.textContent = AudioEngine.toggleBGM() ? 'Nhạc nền: Bật' : 'Nhạc nền: Tắt'; });
-      soundBtn.addEventListener('click', () => { AudioEngine.unlock(); soundBtn.textContent = AudioEngine.toggleSFX() ? 'Tiếng động: Bật' : 'Tiếng động: Tắt'; });
+      bgmBtn.addEventListener('click', () => { AudioEngine.unlock(); showBGM(AudioEngine.toggleBGM()); });
+      soundBtn.addEventListener('click', () => { AudioEngine.unlock(); showSFX(AudioEngine.toggleSFX()); });
       startBtn.addEventListener('click', () => (state === 'PAUSED' ? togglePause() : startGame()));
       pauseBtn.addEventListener('click', togglePause);
       document.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => b.blur()));
